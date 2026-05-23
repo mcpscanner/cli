@@ -123,6 +123,6 @@ Apache 2.0 — see [LICENSE](LICENSE).
 
 ## About
 
-**mcpscanner** is an open-source project by [codelake Technologies LLC](https://codelake.dev) (an Akyros Labs brand).
+**MCP Scanner CLI** is the open-source command-line interface for [MCP Scanner](https://mcpscanner.dev), built by [codelake Technologies LLC](https://codelake.dev) (an Akyros Labs brand).
 
 For the full-featured SaaS scanner with continuous monitoring, history, and compliance mapping, visit [mcpscanner.dev](https://mcpscanner.dev).
