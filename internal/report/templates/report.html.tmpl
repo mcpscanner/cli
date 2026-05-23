@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP Scanner — Security Scan Report — {{.ServerURL}}</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --critical: #f85149;
+    --high: #f0883e;
+    --medium: #d29922;
+    --low: #58a6ff;
+    --info: #8b949e;
+    --grade-a: #3fb950;
+    --grade-b: #58a6ff;
+    --grade-c: #d29922;
+    --grade-d: #f0883e;
+    --grade-f: #f85149;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 2rem;
+  }
+  .container { max-width: 960px; margin: 0 auto; }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 1.5rem; font-weight: 600; }
+  header .brand { color: var(--text-muted); font-size: 0.875rem; }
+  .meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .meta-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .meta-card .label { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .meta-card .value { font-size: 1.25rem; font-weight: 600; margin-top: 0.25rem; }
+  .score-card .value { font-size: 2rem; }
+  .grade-A { color: var(--grade-a); }
+  .grade-B { color: var(--grade-b); }
+  .grade-C { color: var(--grade-c); }
+  .grade-D { color: var(--grade-d); }
+  .grade-F { color: var(--grade-f); }
+  .grade-NA { color: var(--text-muted); }
+  .severity-bar {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .severity-pill {
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .sev-critical { background: var(--critical); color: #fff; }
+  .sev-high { background: var(--high); color: #000; }
+  .sev-medium { background: var(--medium); color: #000; }
+  .sev-low { background: var(--low); color: #000; }
+  .sev-info { background: var(--info); color: #000; }
+  section { margin-bottom: 2rem; }
+  section h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .finding {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+  }
+  .finding-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+  }
+  .finding-title { font-weight: 600; }
+  .finding-rule { color: var(--text-muted); font-size: 0.8rem; font-family: monospace; }
+  .finding-body { font-size: 0.9rem; color: var(--text-muted); }
+  .finding-body p { margin-bottom: 0.5rem; }
+  .finding-body .label { color: var(--text); font-weight: 500; }
+  .tool-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 0.75rem;
+  }
+  .tool-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+  }
+  .tool-name { font-weight: 600; font-family: monospace; }
+  .tool-desc { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem; }
+  footer {
+    margin-top: 3rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    text-align: center;
+  }
+  footer a { color: var(--low); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>MCP Security Scan Report</h1>
+    <span class="brand">mcpscanner</span>
+  </header>
+
+  <div class="meta">
+    <div class="meta-card score-card">
+      <div class="label">Score</div>
+      <div class="value {{gradeClass .Grade}}">
+        {{if .Score}}{{derefInt .Score}}/100{{else}}N/A{{end}}
+      </div>
+    </div>
+    <div class="meta-card score-card">
+      <div class="label">Grade</div>
+      <div class="value {{gradeClass .Grade}}">{{.Grade}}</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Server</div>
+      <div class="value" style="font-size:0.9rem;word-break:break-all;">{{.ServerURL}}</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Status</div>
+      <div class="value">{{.ScanStatus}}</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Tools Found</div>
+      <div class="value">{{.ToolsFound}}</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Duration</div>
+      <div class="value">{{.ScanDurationMs}}ms</div>
+    </div>
+  </div>
+
+  <div class="severity-bar">
+    {{if gt .SeverityCounts.Critical 0}}<span class="severity-pill sev-critical">{{.SeverityCounts.Critical}} Critical</span>{{end}}
+    {{if gt .SeverityCounts.High 0}}<span class="severity-pill sev-high">{{.SeverityCounts.High}} High</span>{{end}}
+    {{if gt .SeverityCounts.Medium 0}}<span class="severity-pill sev-medium">{{.SeverityCounts.Medium}} Medium</span>{{end}}
+    {{if gt .SeverityCounts.Low 0}}<span class="severity-pill sev-low">{{.SeverityCounts.Low}} Low</span>{{end}}
+    {{if gt .SeverityCounts.Info 0}}<span class="severity-pill sev-info">{{.SeverityCounts.Info}} Info</span>{{end}}
+  </div>
+
+  {{if .Tools}}
+  <section>
+    <h2>Discovered Tools ({{.ToolsFound}})</h2>
+    <div class="tool-list">
+      {{range .Tools}}
+      <div class="tool-card">
+        <div class="tool-name">
+          <span class="severity-pill sev-{{.RiskLevel}}" style="font-size:0.7rem;margin-right:0.25rem;">{{upper .RiskLevel}}</span>
+          {{.Name}}
+        </div>
+        {{if .Description}}<div class="tool-desc">{{.Description}}</div>{{end}}
+      </div>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+
+  {{if securityFindings .Findings}}
+  <section>
+    <h2>Security Findings</h2>
+    {{range securityFindings .Findings}}
+    <div class="finding">
+      <div class="finding-header">
+        <span class="finding-title">
+          <span class="severity-pill sev-{{.Severity}}">{{upper (string .Severity)}}</span>
+          {{.Title}}
+        </span>
+        <span class="finding-rule">{{.RuleID}}</span>
+      </div>
+      <div class="finding-body">
+        <p>{{.Description}}</p>
+        <p><span class="label">Remediation:</span> {{.Remediation}}</p>
+        {{if .Evidence}}<p><span class="label">Evidence:</span> <code>{{.Evidence}}</code></p>{{end}}
+      </div>
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if operationalFindings .Findings}}
+  <section>
+    <h2>Operational Notes</h2>
+    {{range operationalFindings .Findings}}
+    <div class="finding">
+      <div class="finding-header">
+        <span class="finding-title">
+          <span class="severity-pill sev-info">INFO</span>
+          {{.Title}}
+        </span>
+        <span class="finding-rule">{{.RuleID}}</span>
+      </div>
+      <div class="finding-body">
+        <p>{{.Description}}</p>
+      </div>
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  <footer>
+    Scanned at {{.ScannedAt}}<br>
+    Generated by <a href="https://mcpscanner.dev">mcpscanner</a> &mdash;
+    codelake Technologies LLC (an Akyros Labs brand)
+  </footer>
+</div>
+</body>
+</html>

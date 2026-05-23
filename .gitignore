@@ -1,0 +1,21 @@
+# Binary
+mcpscanner
+mcpscanner-*
+*.exe
+
+# Go
+vendor/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Test
+testdata/
+coverage.out
