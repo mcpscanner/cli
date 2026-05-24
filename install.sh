@@ -2,12 +2,12 @@
 set -e
 
 # MCP Scanner — Install Script
-# Usage: curl -fsSL https://downloads.mcpscanner.dev/install.sh | sh
+# Usage: curl -fsSL https://install.mcpscanner.dev/install.sh | sh
 #
 # Copyright 2026 codelake Technologies LLC, an Akyros Labs brand
 # https://mcpscanner.dev
 
-BASE_URL="${MCPSCANNER_BASE_URL:-https://downloads.mcpscanner.dev}"
+BASE_URL="${MCPSCANNER_BASE_URL:-https://install.mcpscanner.dev}"
 INSTALL_DIR="${MCPSCANNER_INSTALL_DIR:-/usr/local/bin}"
 BINARY_NAME="mcpscanner"
 
