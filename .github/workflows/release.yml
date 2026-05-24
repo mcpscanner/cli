@@ -171,3 +171,92 @@ jobs:
           aws s3 cp install.sh "s3://${R2_BUCKET}/install.sh" \
             --endpoint-url "${R2_ENDPOINT}" \
             --content-type "text/plain"
+
+  update-homebrew:
+    needs: release
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Compute SHA256 sums
+        id: sha
+        working-directory: artifacts
+        run: |
+          echo "darwin_arm64=$(sha256sum mcpscanner-darwin-arm64 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "darwin_amd64=$(sha256sum mcpscanner-darwin-amd64 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "linux_arm64=$(sha256sum mcpscanner-linux-arm64 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "linux_amd64=$(sha256sum mcpscanner-linux-amd64 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout homebrew-tap
+        uses: actions/checkout@v4
+        with:
+          repository: mcpscanner/homebrew-tap
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: tap
+
+      - name: Update formula
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          VER="${VERSION#v}"
+          cat > tap/Formula/mcpscanner.rb <<RUBY
+          class Mcpscanner < Formula
+            desc "Security scanner for Model Context Protocol (MCP) servers"
+            homepage "https://mcpscanner.dev"
+            license "Apache-2.0"
+            version "${VER}"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/mcpscanner/cli/releases/download/${VERSION}/mcpscanner-darwin-arm64"
+                sha256 "${{ steps.sha.outputs.darwin_arm64 }}"
+
+                def install
+                  bin.install "mcpscanner-darwin-arm64" => "mcpscanner"
+                end
+              else
+                url "https://github.com/mcpscanner/cli/releases/download/${VERSION}/mcpscanner-darwin-amd64"
+                sha256 "${{ steps.sha.outputs.darwin_amd64 }}"
+
+                def install
+                  bin.install "mcpscanner-darwin-amd64" => "mcpscanner"
+                end
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "https://github.com/mcpscanner/cli/releases/download/${VERSION}/mcpscanner-linux-arm64"
+                sha256 "${{ steps.sha.outputs.linux_arm64 }}"
+
+                def install
+                  bin.install "mcpscanner-linux-arm64" => "mcpscanner"
+                end
+              else
+                url "https://github.com/mcpscanner/cli/releases/download/${VERSION}/mcpscanner-linux-amd64"
+                sha256 "${{ steps.sha.outputs.linux_amd64 }}"
+
+                def install
+                  bin.install "mcpscanner-linux-amd64" => "mcpscanner"
+                end
+              end
+            end
+
+            test do
+              assert_match "MCP Scanner", shell_output("#{bin}/mcpscanner --version")
+            end
+          end
+          RUBY
+
+      - name: Push updated formula
+        working-directory: tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Formula/mcpscanner.rb
+          git commit -m "Update mcpscanner to ${{ github.ref_name }}"
+          git push
