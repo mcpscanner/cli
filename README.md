@@ -5,13 +5,21 @@ Security scanner for [Model Context Protocol (MCP)](https://modelcontextprotocol
 ## Install
 
 ```bash
-# From source
+# One-liner (macOS / Linux)
+curl -fsSL https://install.mcpscanner.dev/install.sh | sh
+```
+
+**Other methods:**
+
+```bash
+# Homebrew (macOS / Linux)
+brew install mcpscanner/tap/mcpscanner
+
+# From source (requires Go 1.22+)
 go install github.com/mcpscanner/cli@latest
 
-# Or build locally
-git clone https://github.com/mcpscanner/cli.git
-cd cli
-go build -o mcpscanner .
+# Or download a binary directly from GitHub Releases
+# https://github.com/mcpscanner/cli/releases
 ```
 
 ## Usage
@@ -34,6 +42,9 @@ mcpscanner scan --interactive
 
 # Scan internal/private IPs (disabled by default for safety)
 mcpscanner scan http://192.168.1.100:8080/mcp --allow-internal
+
+# Scan a config file (Claude Desktop / Cursor format)
+mcpscanner scan --config ~/.claude/claude_desktop_config.json
 
 # Quiet mode (no progress spinner)
 mcpscanner scan https://your-mcp-server.com/mcp --no-progress --format json
@@ -97,6 +108,7 @@ A = 90+  |  B = 80+  |  C = 70+  |  D = 50+  |  F = <50
 | `--output` | `-o` | stdout | Write report to file |
 | `--timeout` | `-t` | `60` | HTTP timeout in seconds |
 | `--token` | | | Auth token (sent as Bearer) |
+| `--config` | `-c` | | Scan MCP server config file (mcpServers JSON) |
 | `--no-progress` | | `false` | Disable live progress display |
 | `--interactive` | `-i` | `false` | Interactive mode |
 | `--allow-internal` | | `false` | Allow scanning private IPs |
