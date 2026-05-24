@@ -88,6 +88,11 @@ jobs:
 
             ### Installation
 
+            **One-liner (macOS / Linux):**
+            ```bash
+            curl -fsSL https://${{ secrets.R2_PUBLIC_DOMAIN }}/install.sh | sh
+            ```
+
             **macOS (Apple Silicon):**
             ```bash
             curl -L -o mcpscanner https://github.com/mcpscanner/cli/releases/download/${{ github.ref_name }}/mcpscanner-darwin-arm64
@@ -114,3 +119,55 @@ jobs:
 
             ---
             https://mcpscanner.dev
+
+  upload-r2:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: artifacts
+        run: sha256sum mcpscanner-* > checksums.txt
+
+      - name: Generate version.json
+        run: |
+          cat > artifacts/version.json <<EOF
+          {
+            "version": "${{ github.ref_name }}",
+            "released_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+
+      - name: Upload to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          VERSION="${{ github.ref_name }}"
+
+          # Upload versioned binaries + checksums
+          aws s3 cp artifacts/ "s3://${R2_BUCKET}/cli-scanner/${VERSION}/" \
+            --recursive --endpoint-url "${R2_ENDPOINT}"
+
+          # Upload as latest
+          aws s3 cp artifacts/ "s3://${R2_BUCKET}/cli-scanner/latest/" \
+            --recursive --endpoint-url "${R2_ENDPOINT}"
+
+          # Upload version.json to cli-scanner root
+          aws s3 cp artifacts/version.json "s3://${R2_BUCKET}/cli-scanner/version.json" \
+            --endpoint-url "${R2_ENDPOINT}"
+
+          # Upload install.sh to bucket root
+          aws s3 cp install.sh "s3://${R2_BUCKET}/install.sh" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --content-type "text/plain"
