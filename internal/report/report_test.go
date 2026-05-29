@@ -152,3 +152,98 @@ func TestGet(t *testing.T) {
 		t.Error("Get('unknown') should default to TextReporter")
 	}
 }
+
+func testConfigResult() *scanner.ConfigScanResult {
+	return &scanner.ConfigScanResult{
+		Servers: map[string]scanner.ConfigServerResult{
+			"shell": {
+				Command: "sudo",
+				Findings: []scanner.Finding{
+					{RuleID: "mcp/runs-as-root", Title: "[shell] runs as root", Severity: scanner.SeverityCritical, Category: "privilege", Description: "uses sudo", Remediation: "drop privileges", Target: "config:shell"},
+				},
+			},
+			"safe": {Command: "node", Findings: nil},
+		},
+		TotalFindings:  1,
+		SeverityCounts: scanner.SeverityCounts{Critical: 1},
+		Score:          60,
+		Grade:          "D",
+	}
+}
+
+func TestGetConfig(t *testing.T) {
+	if _, ok := GetConfig("json").(*JSONReporter); !ok {
+		t.Error("GetConfig('json') should return JSONReporter")
+	}
+	if _, ok := GetConfig("text").(*TextReporter); !ok {
+		t.Error("GetConfig('text') should return TextReporter")
+	}
+	if _, ok := GetConfig("unknown").(*TextReporter); !ok {
+		t.Error("GetConfig default should be TextReporter")
+	}
+}
+
+func TestJSONReporter_Config(t *testing.T) {
+	var buf bytes.Buffer
+	if err := (&JSONReporter{}).ReportConfig(testConfigResult(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &parsed); err != nil {
+		t.Fatalf("config JSON invalid: %v", err)
+	}
+	if parsed["grade"] != "D" {
+		t.Errorf("grade = %v, want D", parsed["grade"])
+	}
+}
+
+func TestTextReporter_Config(t *testing.T) {
+	var buf bytes.Buffer
+	if err := (&TextReporter{}).ReportConfig(testConfigResult(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"Config Security Scan Report", "Grade: D", "shell", "runs as root", "No findings.", "codelake"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("config text output missing %q", want)
+		}
+	}
+}
+
+func TestTextReporter_AllSeverities(t *testing.T) {
+	r := testResult()
+	r.Findings = []scanner.Finding{
+		{RuleID: "a", Title: "c", Severity: scanner.SeverityCritical, Category: "x", Description: "d", Remediation: "r", Target: "t"},
+		{RuleID: "b", Title: "h", Severity: scanner.SeverityHigh, Category: "x", Description: "d", Remediation: "r", Target: "t"},
+		{RuleID: "c", Title: "m", Severity: scanner.SeverityMedium, Category: "x", Description: "d", Remediation: "r", Target: "t"},
+		{RuleID: "d", Title: "l", Severity: scanner.SeverityLow, Category: "x", Description: "d", Remediation: "r", Target: "t"},
+	}
+	var buf bytes.Buffer
+	if err := (&TextReporter{}).Report(r, &buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, tag := range []string{"[CRITICAL]", "[HIGH]", "[MEDIUM]", "[LOW]"} {
+		if !strings.Contains(out, tag) {
+			t.Errorf("text output missing severity tag %q", tag)
+		}
+	}
+}
+
+func TestHTMLReporter_FailedScan(t *testing.T) {
+	r := testResult()
+	r.Score = nil
+	r.Grade = "N/A"
+	r.ScanStatus = "failed"
+	var buf bytes.Buffer
+	if err := (&HTMLReporter{}).Report(r, &buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "grade-NA") {
+		t.Error("HTML output should use grade-NA class for N/A grade")
+	}
+	if !strings.Contains(out, "<!DOCTYPE html>") {
+		t.Error("HTML output missing doctype")
+	}
+}
