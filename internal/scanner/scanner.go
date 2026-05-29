@@ -9,10 +9,10 @@ import (
 type ProgressFunc func(phase, detail string)
 
 type Scanner struct {
-	Timeout      int
-	Token        string
-	URLGuard     *urlguard.Validator
-	OnProgress   ProgressFunc
+	Timeout    int
+	Token      string
+	URLGuard   *urlguard.Validator
+	OnProgress ProgressFunc
 }
 
 func New() *Scanner {

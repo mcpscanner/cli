@@ -21,7 +21,7 @@ curl -fsSL https://install.mcpscanner.dev/install.sh | sh
 # Homebrew (macOS / Linux)
 brew install mcpscanner/tap/mcpscanner
 
-# From source (requires Go 1.22+)
+# From source (requires Go 1.24+)
 go install github.com/mcpscanner/cli@latest
 
 # Or download a binary directly from GitHub Releases

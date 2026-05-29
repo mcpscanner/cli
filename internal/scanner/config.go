@@ -25,7 +25,7 @@ type ConfigScanResult struct {
 }
 
 type ConfigServerResult struct {
-	Command  string   `json:"command"`
+	Command  string    `json:"command"`
 	Findings []Finding `json:"findings"`
 }
 

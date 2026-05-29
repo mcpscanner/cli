@@ -32,10 +32,10 @@ var allowedSchemes = map[string]bool{
 }
 
 var blockedHostnames = map[string]bool{
-	"localhost":      true,
-	"ip6-localhost":  true,
+	"localhost":     true,
+	"ip6-localhost": true,
 	"ip6-loopback":  true,
-	"broadcasthost":  true,
+	"broadcasthost": true,
 }
 
 func (v *Validator) AssertSafe(rawURL string) error {

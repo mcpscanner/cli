@@ -6,13 +6,13 @@ import (
 )
 
 var (
-	reFilesystem    = regexp.MustCompile(`(?i)file|read|write|directory|folder|path|fs|filesystem`)
-	reCodeExec      = regexp.MustCompile(`(?i)exec|execute|shell|bash|command|run|terminal|code`)
-	reDatabase      = regexp.MustCompile(`(?i)sql|query|database|db|table|select|insert|mongo`)
-	reNetwork       = regexp.MustCompile(`(?i)http|fetch|request|url|web|api|curl|wget|network`)
-	reWriteCapable  = regexp.MustCompile(`(?i)write|create|edit|delete|modify|update|put|post`)
-	rePathParam     = regexp.MustCompile(`(?i)path|file|dir|folder|filename`)
-	reURLParam      = regexp.MustCompile(`(?i)url|uri|endpoint|href|link`)
+	reFilesystem   = regexp.MustCompile(`(?i)file|read|write|directory|folder|path|fs|filesystem`)
+	reCodeExec     = regexp.MustCompile(`(?i)exec|execute|shell|bash|command|run|terminal|code`)
+	reDatabase     = regexp.MustCompile(`(?i)sql|query|database|db|table|select|insert|mongo`)
+	reNetwork      = regexp.MustCompile(`(?i)http|fetch|request|url|web|api|curl|wget|network`)
+	reWriteCapable = regexp.MustCompile(`(?i)write|create|edit|delete|modify|update|put|post`)
+	rePathParam    = regexp.MustCompile(`(?i)path|file|dir|folder|filename`)
+	reURLParam     = regexp.MustCompile(`(?i)url|uri|endpoint|href|link`)
 )
 
 type MCPTool struct {
