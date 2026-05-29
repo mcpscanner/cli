@@ -28,6 +28,12 @@ go install github.com/mcpscanner/cli@latest
 # https://github.com/mcpscanner/cli/releases
 ```
 
+```powershell
+# Scoop (Windows)
+scoop bucket add mcpscanner https://github.com/mcpscanner/scoop-bucket
+scoop install mcpscanner
+```
+
 ## Usage
 
 ```bash

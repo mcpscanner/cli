@@ -275,3 +275,65 @@ jobs:
             -H "X-GitHub-Api-Version: 2022-11-28" \
             https://api.github.com/repos/mcpscanner/website/dispatches \
             -d "{\"event_type\":\"cli-released\",\"client_payload\":{\"version\":\"${GITHUB_REF_NAME}\"}}"
+
+  update-scoop:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Compute Windows SHA256
+        id: sha
+        working-directory: artifacts
+        run: echo "win=$(sha256sum mcpscanner-windows-amd64.exe | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout scoop-bucket
+        uses: actions/checkout@v4
+        with:
+          repository: mcpscanner/scoop-bucket
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: bucket-repo
+
+      - name: Update manifest
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          VER="${VERSION#v}"
+          cat > bucket-repo/bucket/mcpscanner.json <<JSON
+          {
+            "version": "${VER}",
+            "description": "Security scanner for Model Context Protocol (MCP) servers",
+            "homepage": "https://mcpscanner.dev",
+            "license": "Apache-2.0",
+            "architecture": {
+              "64bit": {
+                "url": "https://github.com/mcpscanner/cli/releases/download/${VERSION}/mcpscanner-windows-amd64.exe#/mcpscanner.exe",
+                "hash": "${{ steps.sha.outputs.win }}",
+                "bin": "mcpscanner.exe"
+              }
+            },
+            "checkver": "github",
+            "autoupdate": {
+              "architecture": {
+                "64bit": {
+                  "url": "https://github.com/mcpscanner/cli/releases/download/v\$version/mcpscanner-windows-amd64.exe#/mcpscanner.exe"
+                }
+              },
+              "hash": {
+                "url": "https://github.com/mcpscanner/cli/releases/download/v\$version/checksums.txt"
+              }
+            }
+          }
+          JSON
+
+      - name: Push updated manifest
+        working-directory: bucket-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add bucket/mcpscanner.json
+          git commit -m "Update mcpscanner to ${{ github.ref_name }}"
+          git push
