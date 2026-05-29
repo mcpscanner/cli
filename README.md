@@ -2,6 +2,12 @@
 
 Security scanner for [Model Context Protocol (MCP)](https://modelcontextprotocol.io) servers. Finds vulnerabilities before attackers do.
 
+[![CI](https://github.com/mcpscanner/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpscanner/cli/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mcpscanner/cli?color=2bd4a7)](https://github.com/mcpscanner/cli/releases)
+[![License](https://img.shields.io/github/license/mcpscanner/cli?color=blue)](LICENSE)
+![Go](https://img.shields.io/github/go-mod/go-version/mcpscanner/cli)
+![Platforms](https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555)
+
 ## Install
 
 ```bash
@@ -137,4 +143,4 @@ Apache 2.0 — see [LICENSE](LICENSE).
 
 **MCP Scanner CLI** is the open-source command-line interface for [MCP Scanner](https://mcpscanner.dev), built by [codelake Technologies LLC](https://codelake.dev) (an Akyros Labs brand).
 
-For the full-featured SaaS scanner with continuous monitoring, history, and compliance mapping, visit [mcpscanner.dev](https://mcpscanner.dev).
+Visit [mcpscanner.dev](https://mcpscanner.dev).
