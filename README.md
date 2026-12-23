@@ -8,6 +8,12 @@ Security scanner for [Model Context Protocol (MCP)](https://modelcontextprotocol
 ![Go](https://img.shields.io/github/go-mod/go-version/mcpscanner/cli)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555)
 
+## What’s new
+
+**Local MCP discovery** is now available: `mcpscanner scan --local` finds configured servers across supported clients and projects, grades each server, and checks for risky packages, exposed credentials, sensitive paths, and container escapes.
+
+The scan is read-only and fully offline: it starts no servers and sends no data. See the [changelog](https://mcpscanner.dev/changelog) for the latest CLI and platform updates.
+
 ## Install
 
 ```bash
