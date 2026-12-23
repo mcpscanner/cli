@@ -64,7 +64,7 @@ func TestScanConfig_SecretInEnv(t *testing.T) {
 		"api": {
 			Command: "node",
 			Args:    []string{"server.js"},
-			Env:     map[string]string{"API_KEY": "sk-1234567890abcdef"},
+			Env:     map[string]string{"API_KEY": "${API_KEY}"},
 		},
 	}}
 
@@ -164,7 +164,7 @@ func TestMaskSecret(t *testing.T) {
 	}{
 		{"short", "****"},
 		{"12345678", "****"},
-		{"sk-1234567890abcdef", "sk-1***********cdef"},
+		{"sk-1234567890abcdef", "****"},
 	}
 	for _, tt := range tests {
 		got := maskSecret(tt.input)

@@ -56,6 +56,9 @@ func newScanCmd() *cobra.Command {
 }
 
 func runScan(f *scanFlags, args []string) error {
+	if err := report.ValidateFormat(f.format, f.configFile != ""); err != nil {
+		return err
+	}
 	if f.configFile != "" {
 		return executeConfigScan(f)
 	}

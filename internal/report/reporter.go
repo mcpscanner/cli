@@ -1,6 +1,7 @@
 package report
 
 import (
+	"fmt"
 	"io"
 
 	"github.com/mcpscanner/cli/internal/scanner"
@@ -12,6 +13,20 @@ type Reporter interface {
 
 type ConfigReporter interface {
 	ReportConfig(result *scanner.ConfigScanResult, w io.Writer) error
+}
+
+func ValidateFormat(format string, config bool) error {
+	switch format {
+	case "text", "json":
+		return nil
+	case "html":
+		if !config {
+			return nil
+		}
+		return fmt.Errorf("format %q is not supported for config scans; use text or json", format)
+	default:
+		return fmt.Errorf("unknown output format %q; use text, json, or html", format)
+	}
 }
 
 func GetConfig(format string) ConfigReporter {

@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 
 	"github.com/mcpscanner/cli/internal/scanner"
@@ -137,7 +138,13 @@ func (r *TextReporter) ReportConfig(result *scanner.ConfigScanResult, w io.Write
 
 	fmt.Fprintf(w, "\n%s\n", line)
 
-	for name, srv := range result.Servers {
+	names := make([]string, 0, len(result.Servers))
+	for name := range result.Servers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		srv := result.Servers[name]
 		fmt.Fprintf(w, "  Server: %s\n", name)
 		fmt.Fprintf(w, "  Command: %s\n\n", srv.Command)
 

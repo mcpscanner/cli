@@ -56,7 +56,7 @@ mcpscanner scan --interactive
 mcpscanner scan http://192.168.1.100:8080/mcp --allow-internal
 
 # Scan a config file (Claude Desktop / Cursor format)
-mcpscanner scan --config ~/.claude/claude_desktop_config.json
+mcpscanner scan --config "$HOME/Library/Application Support/Claude/claude_desktop_config.json"
 
 # Quiet mode (no progress spinner)
 mcpscanner scan https://your-mcp-server.com/mcp --no-progress --format json
@@ -82,12 +82,20 @@ mcpscanner scan https://your-mcp-server.com/mcp --no-progress --format json
 ### Active Probing
 - Path traversal (../../etc/passwd)
 - Command injection (; id, | whoami)
-- SQL injection (' OR '1'='1)
+- SQL injection (non-destructive boolean and SELECT probes)
 - SSRF (cloud metadata endpoints)
 - Prompt injection reflection
 
 ### Rate Limiting
 - Burst request testing (20 rapid requests)
+
+### Configuration Analysis
+- npm, PyPI and Docker package resolution with exact-version/digest checks
+- Official and legacy high-risk filesystem package detection
+- Hardcoded credentials in environment variables, arguments, headers and remote URLs
+- Plain-HTTP detection for remote servers (loopback excepted)
+- Secret values are never included in reports
+- Config scans support `text` and `json`; unsupported formats fail before scanning
 
 ### Self-Protection
 - SSRF guard blocks scanning internal IPs, loopback, link-local, and cloud metadata endpoints
