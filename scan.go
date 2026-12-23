@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
+	"github.com/mcpscanner/cli/internal/clientconfig"
 	"github.com/mcpscanner/cli/internal/report"
 	"github.com/mcpscanner/cli/internal/scanner"
 	"github.com/mcpscanner/cli/internal/urlguard"
@@ -28,6 +30,18 @@ type scanFlags struct {
 	interactive   bool
 	allowInternal bool
 	configFile    string
+	local         bool
+	projects      []string
+	failOn        string
+	verbose       bool
+}
+
+type exitError struct {
+	code int
+}
+
+func (e *exitError) Error() string {
+	return fmt.Sprintf("findings reached the configured severity threshold (exit code %d)", e.code)
 }
 
 func newScanCmd() *cobra.Command {
@@ -51,11 +65,33 @@ func newScanCmd() *cobra.Command {
 	cmd.Flags().BoolVarP(&f.interactive, "interactive", "i", false, "Interactive mode: prompt for URL and options")
 	cmd.Flags().BoolVar(&f.allowInternal, "allow-internal", false, "Allow scanning internal/private IP addresses")
 	cmd.Flags().StringVarP(&f.configFile, "config", "c", "", "Scan MCP server config file (mcpServers JSON format)")
+	cmd.Flags().BoolVar(&f.local, "local", false, "Scan local MCP client configs without executing servers or using the network")
+	cmd.Flags().StringArrayVar(&f.projects, "project", nil, "Also scan project configs in this directory (repeatable, requires --local)")
+	cmd.Flags().StringVar(&f.failOn, "fail-on", "", "Exit with code 2 at this severity: critical, high, medium, low")
+	cmd.Flags().BoolVarP(&f.verbose, "verbose", "v", false, "Show descriptions and remediation for all findings")
 
 	return cmd
 }
 
 func runScan(f *scanFlags, args []string) error {
+	if err := validateFailOn(f.failOn); err != nil {
+		return err
+	}
+	if f.local {
+		if len(args) > 0 || f.configFile != "" || f.interactive {
+			return fmt.Errorf("--local cannot be combined with a URL, --config, or --interactive")
+		}
+		if f.token != "" || f.allowInternal {
+			return fmt.Errorf("--local cannot be combined with --token or --allow-internal")
+		}
+		if err := report.ValidateLocalFormat(f.format); err != nil {
+			return err
+		}
+		return executeLocalScan(f)
+	}
+	if len(f.projects) > 0 {
+		return fmt.Errorf("--project requires --local")
+	}
 	if err := report.ValidateFormat(f.format, f.configFile != ""); err != nil {
 		return err
 	}
@@ -82,6 +118,78 @@ func runScan(f *scanFlags, args []string) error {
 	}
 
 	return executeScan(f, serverURL)
+}
+
+func executeLocalScan(f *scanFlags) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("cannot determine home directory: %w", err)
+	}
+	result := scanner.New().ScanLocal(clientconfig.Env{
+		GOOS: runtime.GOOS, Home: home, Getenv: os.Getenv,
+	}, f.projects)
+	if err := writeLocalReport(f, result, home); err != nil {
+		return err
+	}
+	return thresholdError(f.failOn, result.SeverityCounts)
+}
+
+func writeLocalReport(f *scanFlags, result *scanner.LocalScanResult, home string) error {
+	w, closeOutput, err := outputWriter(f.output)
+	if err != nil {
+		return err
+	}
+	defer closeOutput()
+	if f.format == "json" {
+		err = (&report.JSONReporter{}).ReportLocal(result, w)
+	} else {
+		err = (&report.LocalTextReporter{Verbose: f.verbose, Home: home}).ReportLocal(result, w)
+	}
+	if err != nil {
+		return fmt.Errorf("report generation failed: %w", err)
+	}
+	if f.output != "" {
+		fmt.Fprintf(os.Stderr, "Report written to %s\n", f.output)
+	}
+	return nil
+}
+
+func outputWriter(name string) (io.Writer, func(), error) {
+	if name == "" {
+		return os.Stdout, func() {}, nil
+	}
+	file, err := os.Create(name)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot create output file: %w", err)
+	}
+	return file, func() { _ = file.Close() }, nil
+}
+
+func validateFailOn(value string) error {
+	switch value {
+	case "", "critical", "high", "medium", "low":
+		return nil
+	default:
+		return fmt.Errorf("invalid --fail-on value %q; use critical, high, medium, or low", value)
+	}
+}
+
+func thresholdError(threshold string, counts scanner.SeverityCounts) error {
+	reached := false
+	switch threshold {
+	case "critical":
+		reached = counts.Critical > 0
+	case "high":
+		reached = counts.Critical+counts.High > 0
+	case "medium":
+		reached = counts.Critical+counts.High+counts.Medium > 0
+	case "low":
+		reached = counts.Critical+counts.High+counts.Medium+counts.Low > 0
+	}
+	if reached {
+		return &exitError{code: 2}
+	}
+	return nil
 }
 
 func executeConfigScan(f *scanFlags) error {
@@ -127,7 +235,7 @@ func executeConfigScan(f *scanFlags) error {
 		fmt.Fprintf(os.Stderr, "Report written to %s\n", f.output)
 	}
 
-	return nil
+	return thresholdError(f.failOn, result.SeverityCounts)
 }
 
 func runInteractive(f *scanFlags) (string, error) {

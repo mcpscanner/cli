@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -20,9 +21,11 @@ const banner = `
 
 func main() {
 	root := &cobra.Command{
-		Use:   "mcpscanner",
-		Short: "MCP Scanner — Security scanner for MCP servers",
-		Long:  banner + "MCP Scanner — finds vulnerabilities in Model Context Protocol (MCP) servers.\nhttps://mcpscanner.dev",
+		Use:           "mcpscanner",
+		Short:         "MCP Scanner — Security scanner for MCP servers",
+		Long:          banner + "MCP Scanner — finds vulnerabilities in Model Context Protocol (MCP) servers.\nhttps://mcpscanner.dev",
+		SilenceUsage:  true,
+		SilenceErrors: true,
 	}
 
 	root.Version = version
@@ -35,6 +38,13 @@ func main() {
 	root.AddCommand(newScanCmd())
 
 	if err := root.Execute(); err != nil {
+		var exit *exitError
+		if !errors.As(err, &exit) {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+		}
+		if errors.As(err, &exit) {
+			os.Exit(exit.code)
+		}
 		os.Exit(1)
 	}
 }
@@ -54,6 +64,8 @@ func newInfoCmd() *cobra.Command {
 			fmt.Println("Website:   https://mcpscanner.dev")
 			fmt.Println()
 			fmt.Println("Supported security checks:")
+			fmt.Println("  - Local client config discovery (read-only, no network or server execution)")
+			fmt.Println("  - Local secrets, transport, package, filesystem, and container checks")
 			fmt.Println("  - Tool enumeration via JSON-RPC 2.0")
 			fmt.Println("  - Filesystem/code-exec/database/network tool detection")
 			fmt.Println("  - Path/URL parameter detection")

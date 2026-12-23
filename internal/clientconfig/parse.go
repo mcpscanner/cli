@@ -136,7 +136,7 @@ func (r *configReader) parseTOML(data []byte, loc location, result *Result) {
 	}
 	metadata, err := toml.Decode(string(data), &document)
 	if err != nil {
-		warn(result, loc.source, fmt.Errorf("invalid TOML: %w", err))
+		warn(result, loc.source, errors.New("invalid TOML"))
 		return
 	}
 	for _, name := range sortedKeys(document.Servers) {

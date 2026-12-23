@@ -37,6 +37,15 @@ scoop install mcpscanner
 ## Usage
 
 ```bash
+# Discover and assess local MCP client configs (read-only, no network, no server execution)
+mcpscanner scan --local
+
+# Include project configs; --project can be repeated
+mcpscanner scan --local --project . --project /path/to/other-project
+
+# JSON for automation; exit code 2 when high or critical findings exist
+mcpscanner scan --local --format json --fail-on high
+
 # Scan an MCP server
 mcpscanner scan https://your-mcp-server.com/mcp
 
@@ -97,6 +106,14 @@ mcpscanner scan https://your-mcp-server.com/mcp --no-progress --format json
 - Secret values are never included in reports
 - Config scans support `text` and `json`; unsupported formats fail before scanning
 
+### Local Client Analysis
+- Claude Desktop/Code, Cursor, VS Code, Copilot, Windsurf, Gemini CLI, Codex, Zed and Cline discovery
+- JSON, JSONC and TOML configs, project scopes and disabled servers
+- Per-server scores and a worst-active-server overall grade
+- Sensitive filesystem paths, broad filesystem access, container escapes and shell commands
+- No processes are started, no network requests are made, and config files are never modified
+- Secret values are omitted from text, JSON, warnings and error output
+
 ### Self-Protection
 - SSRF guard blocks scanning internal IPs, loopback, link-local, and cloud metadata endpoints
 - Response size cap (10 MB)
@@ -132,6 +149,12 @@ A = 90+  |  B = 80+  |  C = 70+  |  D = 50+  |  F = <50
 | `--no-progress` | | `false` | Disable live progress display |
 | `--interactive` | `-i` | `false` | Interactive mode |
 | `--allow-internal` | | `false` | Allow scanning private IPs |
+| `--local` | | `false` | Read local client configs without network or server execution |
+| `--project` | | | Include project configs; repeatable, requires `--local` |
+| `--fail-on` | | | Exit 2 at threshold: critical, high, medium, low |
+| `--verbose` | `-v` | `false` | Show descriptions and remediation for all findings |
+
+Local scans support text and JSON. `--local` cannot be combined with a URL, `--config`, `--interactive`, `--token` or `--allow-internal`.
 
 ## Development
 

@@ -29,6 +29,13 @@ func ValidateFormat(format string, config bool) error {
 	}
 }
 
+func ValidateLocalFormat(format string) error {
+	if format != "text" && format != "json" {
+		return fmt.Errorf("format %q is not supported for local scans; use text or json", format)
+	}
+	return nil
+}
+
 func GetConfig(format string) ConfigReporter {
 	switch format {
 	case "json":
