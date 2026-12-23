@@ -89,8 +89,11 @@ var dangerousPackages = []struct {
 }
 
 func analyzeCommand(serverName, command string, args []string, pkg *launch.PackageRef) []Finding {
+	return analyzeCommandAt(serverName, command, args, pkg, "config:"+serverName)
+}
+
+func analyzeCommandAt(serverName, command string, args []string, pkg *launch.PackageRef, target string) []Finding {
 	var findings []Finding
-	target := "config:" + serverName
 
 	if isSudo(command) {
 		findings = append(findings, rootFinding(serverName, target))
@@ -150,6 +153,10 @@ func isSudo(value string) bool {
 }
 
 func analyzeEnvironment(serverName string, env map[string]string) []Finding {
+	return analyzeEnvironmentAt(serverName, env, "config:"+serverName)
+}
+
+func analyzeEnvironmentAt(serverName string, env map[string]string, baseTarget string) []Finding {
 	var findings []Finding
 	keys := make([]string, 0, len(env))
 	for key := range env {
@@ -158,7 +165,7 @@ func analyzeEnvironment(serverName string, env map[string]string) []Finding {
 	sort.Strings(keys)
 
 	for _, key := range keys {
-		target := fmt.Sprintf("config:%s#env.%s", serverName, key)
+		target := fmt.Sprintf("%s#env.%s", baseTarget, key)
 		if kind, ok := secrets.Detect(key, env[key]); ok {
 			findings = append(findings, hardcodedSecret(serverName, kind, fmt.Sprintf("env var `%s`", key), target))
 		} else if secretName(key) {
@@ -179,13 +186,17 @@ func analyzeEnvironment(serverName string, env map[string]string) []Finding {
 			SeverityInfo, "authentication",
 			"No AUTH/TOKEN/API_KEY environment variable is set. For a stdio server this is only an informational configuration hint.",
 			"If this server accepts remote connections, configure authentication and require it for all tool calls.",
-			"config:"+serverName))
+			baseTarget))
 	}
 
 	return findings
 }
 
 func analyzeArguments(serverName string, args []string) []Finding {
+	return analyzeArgumentsAt(serverName, args, "config:"+serverName)
+}
+
+func analyzeArgumentsAt(serverName string, args []string, baseTarget string) []Finding {
 	var findings []Finding
 	for i := 0; i < len(args); i++ {
 		name, value := "", args[i]
@@ -204,7 +215,7 @@ func analyzeArguments(serverName string, args []string) []Finding {
 			}
 		}
 		if kind, ok := secrets.Detect(name, value); ok {
-			target := fmt.Sprintf("config:%s#arg.%d", serverName, i+1)
+			target := fmt.Sprintf("%s#arg.%d", baseTarget, i+1)
 			findings = append(findings, hardcodedSecret(serverName, kind, location, target))
 		}
 	}
@@ -212,8 +223,12 @@ func analyzeArguments(serverName string, args []string) []Finding {
 }
 
 func analyzeRemote(serverName, rawURL string, headers map[string]string) []Finding {
+	return analyzeRemoteAt(serverName, rawURL, headers, "config:"+serverName)
+}
+
+func analyzeRemoteAt(serverName, rawURL string, headers map[string]string, baseTarget string) []Finding {
 	var findings []Finding
-	target := "config:" + serverName + "#url"
+	target := baseTarget + "#url"
 	if rawURL != "" {
 		if u, err := url.Parse(rawURL); err == nil && u.Scheme == "http" && !isLoopback(u.Hostname()) {
 			findings = append(findings, NewFinding(
@@ -236,7 +251,7 @@ func analyzeRemote(serverName, rawURL string, headers map[string]string) []Findi
 	sort.Strings(keys)
 	for _, key := range keys {
 		if kind, ok := secrets.Detect(key, headers[key]); ok {
-			target := fmt.Sprintf("config:%s#header.%s", serverName, key)
+			target := fmt.Sprintf("%s#header.%s", baseTarget, key)
 			findings = append(findings, hardcodedSecret(serverName, kind, fmt.Sprintf("header `%s`", key), target))
 		}
 	}
