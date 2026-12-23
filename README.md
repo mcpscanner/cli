@@ -80,7 +80,9 @@ mcpscanner scan https://your-mcp-server.com/mcp --no-progress --format json
 ## What it checks
 
 ### Tool Analysis
-- Tool enumeration via JSON-RPC 2.0
+- Tool enumeration via JSON-RPC 2.0 and Streamable HTTP SSE responses
+- Tool poisoning detection in descriptions and input schemas
+- Misleading `readOnlyHint` / `destructiveHint` detection
 - Filesystem, code execution, database, and network tool detection
 - Path and URL parameter identification
 - Input validation analysis (missing constraints)
@@ -93,6 +95,7 @@ mcpscanner scan https://your-mcp-server.com/mcp --no-progress --format json
 ### Transport Security
 - Missing TLS (plain HTTP)
 - CORS misconfiguration (wildcard, origin reflection)
+- Origin validation and DNS-rebinding protection
 
 ### Active Probing
 - Path traversal (../../etc/passwd)

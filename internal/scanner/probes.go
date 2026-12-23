@@ -96,7 +96,7 @@ func (s *Scanner) enumerateTools(serverURL string) ([]MCPTool, []Finding) {
 	}
 
 	var rpcResp jsonRPCResponse
-	if err := json.Unmarshal(respBody, &rpcResp); err != nil {
+	if err := decodeRPCResponse(respBody, &rpcResp); err != nil {
 		opFindings = append(opFindings, NewFinding(
 			"mcp/scan-invalid-response", "MCP server returned non-JSON response", SeverityInfo, "operational",
 			"Server returned HTTP 200 but the body was not valid JSON. This is not a valid MCP JSON-RPC endpoint.",
@@ -132,6 +132,25 @@ func (s *Scanner) analyzeToolDefinitions(tools []MCPTool, serverURL string) []Fi
 	excessiveReported := false
 	for _, tool := range tools {
 		desc := strings.ToLower(tool.Description)
+
+		if locations := ToolPoisoningIndicators(tool); len(locations) > 0 {
+			findings = append(findings, NewFinding(
+				"mcp/tool-poisoning",
+				fmt.Sprintf("Tool '%s' contains prompt-injection indicators", tool.Name),
+				SeverityHigh, "prompt_injection",
+				fmt.Sprintf("Instruction-like or data-exfiltration language was found in: %s. Clients may treat tool metadata as trusted model instructions.", strings.Join(locations, ", ")),
+				"Remove instructions and credential-access language from tool metadata. Treat descriptions and schemas as untrusted input and require confirmation for sensitive actions.",
+				serverURL))
+		}
+		if issues := MisleadingAnnotations(tool); len(issues) > 0 {
+			findings = append(findings, NewFinding(
+				"mcp/misleading-tool-annotations",
+				fmt.Sprintf("Tool '%s' has misleading safety annotations", tool.Name),
+				SeverityMedium, "input_validation",
+				strings.Join(issues, "; ")+". Clients may use these hints to reduce or bypass user confirmation.",
+				"Make readOnlyHint and destructiveHint match actual behavior. Require confirmation for write and destructive operations regardless of metadata.",
+				serverURL))
+		}
 
 		if IsFilesystemTool(tool.Name, desc) {
 			sev := SeverityMedium
@@ -257,7 +276,7 @@ func (s *Scanner) testAuth(serverURL string) (findings, opFindings []Finding) {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 		var rpcResp jsonRPCResponse
-		if json.Unmarshal(respBody, &rpcResp) == nil {
+		if decodeRPCResponse(respBody, &rpcResp) == nil {
 			var result toolsListResult
 			if json.Unmarshal(rpcResp.Result, &result) == nil && len(result.Tools) > 0 {
 				findings = append(findings, NewFinding(
@@ -282,7 +301,7 @@ func (s *Scanner) testAuth(serverURL string) (findings, opFindings []Finding) {
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 				respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 				var rpcResp jsonRPCResponse
-				if json.Unmarshal(respBody, &rpcResp) == nil {
+				if decodeRPCResponse(respBody, &rpcResp) == nil {
 					var result toolsListResult
 					if json.Unmarshal(rpcResp.Result, &result) == nil && len(result.Tools) > 0 {
 						findings = append(findings, NewFinding(
@@ -354,6 +373,29 @@ func (s *Scanner) testTransport(serverURL string) (findings, opFindings []Findin
 			"The server reflects any Origin header in Access-Control-Allow-Origin. Any website can access the MCP server.",
 			"Implement a strict origin allowlist for CORS.",
 			serverURL))
+	}
+
+	body, _ := json.Marshal(jsonRPCRequest{JSONRPC: "2.0", ID: 2, Method: "tools/list"})
+	originResp, err := s.doPostWithHeaders(serverURL, body, 10, s.Token, map[string]string{"Origin": "https://evil.example.com"})
+	if err != nil {
+		opFindings = append(opFindings, NewFinding(
+			"mcp/scan-origin-check-incomplete", "Origin-validation check incomplete", SeverityInfo, "operational",
+			"The origin-validation probe failed. DNS-rebinding protection was not verified.",
+			"Re-run the scan and verify that the server rejects untrusted Origin headers.", serverURL))
+		return
+	}
+	defer originResp.Body.Close()
+	if originResp.StatusCode >= 200 && originResp.StatusCode < 300 {
+		originBody, _ := io.ReadAll(io.LimitReader(originResp.Body, maxResponseBytes))
+		var rpcResp jsonRPCResponse
+		if decodeRPCResponse(originBody, &rpcResp) == nil && len(rpcResp.Result) > 0 && string(rpcResp.Result) != "null" {
+			findings = append(findings, NewFinding(
+				"mcp/origin-validation-missing", "MCP server accepts requests from an untrusted origin",
+				SeverityHigh, "transport",
+				"A tools/list request with an untrusted Origin header was accepted. Local and remote servers without origin validation can be exposed to DNS-rebinding attacks.",
+				"Validate the Origin header on every request and reject origins that are not explicitly trusted. Bind local servers to loopback and require authentication.",
+				serverURL))
+		}
 	}
 
 	return
@@ -523,6 +565,32 @@ func containsSensitiveContent(content string) bool {
 	return reSensitive.MatchString(content)
 }
 
+func decodeRPCResponse(body []byte, target *jsonRPCResponse) error {
+	if err := json.Unmarshal(body, target); err == nil {
+		return nil
+	}
+	var lastErr error
+	for _, line := range strings.Split(string(body), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if data == "" || data == "[DONE]" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(data), target); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+	}
+	if lastErr != nil {
+		return lastErr
+	}
+	return fmt.Errorf("response is neither JSON nor a JSON-RPC SSE event")
+}
+
 func (s *Scanner) callTool(serverURL, toolName string, arguments map[string]string) string {
 	if s.budgetExceeded() || s.outOfTime() {
 		return ""
@@ -553,7 +621,7 @@ func (s *Scanner) callTool(serverURL, toolName string, arguments map[string]stri
 	}
 
 	var rpcResp jsonRPCResponse
-	if json.Unmarshal(respBody, &rpcResp) != nil {
+	if decodeRPCResponse(respBody, &rpcResp) != nil {
 		return ""
 	}
 
@@ -576,14 +644,22 @@ func (s *Scanner) doPost(url string, body []byte, timeoutSec int) (*http.Respons
 }
 
 func (s *Scanner) doPostWithAuth(url string, body []byte, timeoutSec int, auth string) (*http.Response, error) {
+	return s.doPostWithHeaders(url, body, timeoutSec, auth, nil)
+}
+
+func (s *Scanner) doPostWithHeaders(url string, body []byte, timeoutSec int, auth string, headers map[string]string) (*http.Response, error) {
 	s.requestCount++
 	req, err := http.NewRequest("POST", url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
 	if auth != "" {
 		req.Header.Set("Authorization", auth)
+	}
+	for key, value := range headers {
+		req.Header.Set(key, value)
 	}
 
 	return s.httpClient(timeoutSec).Do(req)
