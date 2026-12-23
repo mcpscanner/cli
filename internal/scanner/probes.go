@@ -241,7 +241,7 @@ func (s *Scanner) testAuth(serverURL string) (findings, opFindings []Finding) {
 		Method:  "tools/list",
 	})
 
-	resp, err := s.doPost(serverURL, body, 10)
+	resp, err := s.doPostWithAuth(serverURL, body, 10, "")
 	if err != nil {
 		opFindings = append(opFindings, NewFinding(
 			"mcp/scan-auth-check-incomplete",
@@ -323,6 +323,7 @@ func (s *Scanner) testTransport(serverURL string) (findings, opFindings []Findin
 	}
 	req.Header.Set("Origin", "https://evil.example.com")
 
+	s.requestCount++
 	resp, err := s.httpClient(5).Do(req)
 	if err != nil {
 		opFindings = append(opFindings, NewFinding(
@@ -404,7 +405,7 @@ func (s *Scanner) testToolSecurity(serverURL string, tool MCPTool) []Finding {
 		}
 
 		if IsDatabaseTool(tool.Name, desc) {
-			payloads := []string{"' OR '1'='1", "1; DROP TABLE test--", "' UNION SELECT 1,2,3--"}
+			payloads := []string{"' OR '1'='1", "' AND '1'='2", "' UNION SELECT 1,2,3--"}
 			for _, payload := range payloads {
 				result := s.callTool(serverURL, tool.Name, map[string]string{paramName: payload})
 				if result != "" && reSQLError.MatchString(result) {
@@ -523,6 +524,9 @@ func containsSensitiveContent(content string) bool {
 }
 
 func (s *Scanner) callTool(serverURL, toolName string, arguments map[string]string) string {
+	if s.budgetExceeded() || s.outOfTime() {
+		return ""
+	}
 	body, _ := json.Marshal(jsonRPCRequest{
 		JSONRPC: "2.0",
 		ID:      rand.Intn(9000) + 1000,
@@ -572,6 +576,7 @@ func (s *Scanner) doPost(url string, body []byte, timeoutSec int) (*http.Respons
 }
 
 func (s *Scanner) doPostWithAuth(url string, body []byte, timeoutSec int, auth string) (*http.Response, error) {
+	s.requestCount++
 	req, err := http.NewRequest("POST", url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err

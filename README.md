@@ -92,7 +92,7 @@ mcpscanner scan https://your-mcp-server.com/mcp --no-progress --format json
 ### Self-Protection
 - SSRF guard blocks scanning internal IPs, loopback, link-local, and cloud metadata endpoints
 - Response size cap (10 MB)
-- Tool count cap (500)
+- Tool count cap (500), active probe cap (30 tools), overall deadline and request budget
 - No-redirect policy
 - Defensive schema normalization
 

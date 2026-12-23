@@ -43,12 +43,12 @@ func NewFinding(ruleID, title string, severity Severity, category, description, 
 		Remediation: remediation,
 		Target:      target,
 		Evidence:    ev,
-		Fingerprint: fingerprint(ruleID, target),
+		Fingerprint: fingerprint(ruleID, target, title),
 	}
 }
 
-func fingerprint(ruleID, target string) string {
-	h := md5.Sum([]byte(ruleID + "|" + target))
+func fingerprint(ruleID, target, title string) string {
+	h := md5.Sum([]byte(ruleID + "|" + target + "|" + title))
 	return fmt.Sprintf("%x", h)
 }
 

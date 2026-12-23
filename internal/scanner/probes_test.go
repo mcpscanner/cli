@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mcpscanner/cli/internal/urlguard"
 )
@@ -273,6 +274,25 @@ func TestTestAuth_NoAuth(t *testing.T) {
 	}
 }
 
+func TestTestAuth_NoAuthWithConfiguredToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			w.WriteHeader(401)
+			return
+		}
+		fmt.Fprint(w, mcpToolsResponse(map[string]any{"name": "tool1"}))
+	}))
+	defer srv.Close()
+
+	s := newTestScanner()
+	s.Token = "Bearer valid-token"
+	findings, _ := s.testAuth(srv.URL)
+
+	if !hasRuleID(findings, "mcp/no-authentication") {
+		t.Error("expected anonymous probe to detect missing authentication")
+	}
+}
+
 func TestTestAuth_DefaultCredentials(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth := r.Header.Get("Authorization")
@@ -431,6 +451,19 @@ func TestTestToolSecurity_CommandInjection(t *testing.T) {
 
 func TestTestToolSecurity_SQLInjection(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Params struct {
+				Arguments map[string]string `json:"arguments"`
+			} `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		for _, value := range req.Params.Arguments {
+			if strings.Contains(strings.ToLower(value), "drop table") {
+				t.Errorf("destructive SQL payload sent: %q", value)
+			}
+		}
 		fmt.Fprint(w, mcpToolCallResponse("ERROR: syntax error near unexpected SQL token"))
 	}))
 	defer srv.Close()
@@ -653,5 +686,81 @@ func TestScanHTTP_UnreachableServer(t *testing.T) {
 	}
 	if result.Grade != "N/A" {
 		t.Errorf("grade = %q, want %q", result.Grade, "N/A")
+	}
+}
+
+func TestScanHTTP_CapsActiveProbing(t *testing.T) {
+	tools := make([]map[string]any, maxProbedTools+5)
+	for i := range tools {
+		tools[i] = map[string]any{
+			"name":        fmt.Sprintf("read_file_%d", i),
+			"description": "reads a file",
+			"inputSchema": map[string]any{"properties": map[string]any{
+				"path": map[string]any{"type": "string", "description": "file path"},
+			}},
+		}
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "OPTIONS" {
+			return
+		}
+		fmt.Fprint(w, mcpToolsResponse(tools...))
+	}))
+	defer srv.Close()
+
+	result, err := newTestScanner().ScanHTTP(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRuleID(result.Findings, "mcp/scan-tools-probe-capped") {
+		t.Error("expected active probe cap finding")
+	}
+	if result.ScanStatus != "partial" {
+		t.Errorf("scan_status = %q, want partial", result.ScanStatus)
+	}
+}
+
+func TestScanHTTP_StopsAtDeadline(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, mcpToolsResponse(map[string]any{"name": "tool1"}))
+	}))
+	defer srv.Close()
+
+	s := newTestScanner()
+	s.Deadline = -time.Second
+	result, err := s.ScanHTTP(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRuleID(result.Findings, "mcp/scan-deadline-reached") {
+		t.Error("expected deadline finding")
+	}
+	if !hasRuleID(result.Findings, "mcp/scan-rate-limit-skipped") {
+		t.Error("expected skipped rate-limit finding")
+	}
+}
+
+func TestScanHTTP_StopsAtRequestBudget(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "OPTIONS" {
+			return
+		}
+		fmt.Fprint(w, mcpToolsResponse(map[string]any{
+			"name": "read_file",
+			"inputSchema": map[string]any{"properties": map[string]any{
+				"path": map[string]any{"type": "string"},
+			}},
+		}))
+	}))
+	defer srv.Close()
+
+	s := newTestScanner()
+	s.RequestBudget = 2
+	result, err := s.ScanHTTP(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRuleID(result.Findings, "mcp/scan-probe-budget-reached") {
+		t.Error("expected request budget finding")
 	}
 }

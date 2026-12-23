@@ -212,9 +212,6 @@ func executeScan(f *scanFlags, serverURL string) error {
 	var scanErr error
 
 	if f.noProgress {
-		s.OnProgress = func(phase, detail string) {
-			fmt.Fprintf(os.Stderr, "  %s: %s\n", phase, detail)
-		}
 		result, scanErr = s.ScanHTTP(serverURL)
 	} else {
 		result, scanErr = runWithProgress(s, serverURL)
